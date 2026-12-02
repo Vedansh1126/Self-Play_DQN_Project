@@ -546,3 +546,117 @@ class AdaptingAgent5(AdaptingAgent3):
         adapting_action =  tf.argmin(tf.math.abs(scaled_around_value),axis=-1)
 
         return adapting_action
+
+def _has_four_in_a_row(board: np.ndarray) -> bool:
+    """Checks if a (6, 7) binary board contains 4 connected tokens."""
+    rows, cols = board.shape
+    # Horizontal
+    for r in range(rows):
+        for c in range(cols - 3):
+            if board[r, c] and board[r, c + 1] and board[r, c + 2] and board[r, c + 3]:
+                return True
+    # Vertical
+    for r in range(rows - 3):
+        for c in range(cols):
+            if board[r, c] and board[r + 1, c] and board[r + 2, c] and board[r + 3, c]:
+                return True
+    # Positive diagonal (down-right)
+    for r in range(rows - 3):
+        for c in range(cols - 3):
+            if board[r, c] and board[r + 1, c + 1] and board[r + 2, c + 2] and board[r + 3, c + 3]:
+                return True
+    # Negative diagonal (up-right)
+    for r in range(3, rows):
+        for c in range(cols - 3):
+            if board[r, c] and board[r - 1, c + 1] and board[r - 2, c + 2] and board[r - 3, c + 3]:
+                return True
+    return False
+
+
+def find_tactical_moves(obs: np.ndarray, legal_mask: np.ndarray):
+    """
+    Inspects a single (7, 7, 2) observation and (7,) boolean legal_mask.
+    Returns (winning_cols, blocking_cols) as lists of legal column indices.
+    """
+    board_self = (obs[1:, :, 0] > 0.5).astype(np.uint8)
+    board_opp = (obs[1:, :, 1] > 0.5).astype(np.uint8)
+    occupied = (board_self | board_opp).astype(bool)
+
+    legal_cols = np.where(legal_mask)[0]
+    landing_rows = {}
+    for col in legal_cols:
+        empty_rows = np.where(~occupied[:, col])[0]
+        if len(empty_rows) > 0:
+            landing_rows[int(col)] = int(empty_rows[-1])
+
+    winning_cols = []
+    blocking_cols = []
+
+    for col, row in landing_rows.items():
+        board_self[row, col] = 1
+        if _has_four_in_a_row(board_self):
+            winning_cols.append(col)
+        board_self[row, col] = 0
+
+        board_opp[row, col] = 1
+        if _has_four_in_a_row(board_opp):
+            blocking_cols.append(col)
+        board_opp[row, col] = 0
+
+    return winning_cols, blocking_cols
+
+
+class TacticalDQNAgent(Agent):
+    """
+    Wraps a trained DQNAgent with a 1-ply Tactical Decision Layer:
+      1. Take an immediate winning move if available.
+      2. Otherwise, block an opponent's immediate winning move if one exists.
+      3. Otherwise, fall back to the underlying DQNAgent (masked to legal moves).
+    """
+
+    def __init__(self, base_agent: DQNAgent):
+        super().__init__()
+        self.base_agent = base_agent
+        self.last_tactical_flags = []
+
+    def select_action(
+        self,
+        observations,
+        available_actions_bool=None,
+        unavailable: bool = False,
+        opponent_level=None,
+        save_opponent_level=True,
+        game_balance=None,
+    ):
+        obs_np = observations.numpy() if tf.is_tensor(observations) else np.asarray(observations)
+        if available_actions_bool is not None:
+            mask_np = (
+                available_actions_bool.numpy()
+                if tf.is_tensor(available_actions_bool)
+                else np.asarray(available_actions_bool, dtype=bool)
+            )
+        else:
+            mask_np = obs_np[:, 0, :, 0] > 0.5
+
+        # Fallback DQN predictions (always masked to legal actions)
+        dqn_actions = self.base_agent.select_action(
+            tf.convert_to_tensor(obs_np, dtype=tf.float32),
+            available_actions_bool=tf.convert_to_tensor(mask_np, dtype=tf.bool),
+            unavailable=tf.convert_to_tensor(False),
+        ).numpy()
+
+        final_actions = np.copy(dqn_actions)
+        flags = []
+        for i in range(obs_np.shape[0]):
+            winning_cols, blocking_cols = find_tactical_moves(obs_np[i], mask_np[i])
+            if winning_cols:
+                final_actions[i] = winning_cols[0]
+                flags.append("win")
+            elif blocking_cols:
+                final_actions[i] = blocking_cols[0]
+                flags.append("block")
+            else:
+                flags.append("dqn")
+
+        self.last_tactical_flags = flags
+        return tf.convert_to_tensor(final_actions, dtype=tf.int64)

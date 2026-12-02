@@ -3,7 +3,7 @@ import pandas as pd
 import seaborn as sns
 import matplotlib.pyplot as plt
 
-from agentmodule.agent import RandomAgent, Agent
+from agentmodule.agent import RandomAgent, Agent, find_tactical_moves
 from envs.sampler import Sampler
 from envs.envwrapper2 import SelfPLayWrapper
 
@@ -265,7 +265,77 @@ def testing_adapting_dif_epsilon_opponents(agent : Agent, env_class, opponent : 
         plt.show()
 
     return rewards
+def evaluate_agent_tactics(agent: Agent, env_class, opponent: Agent, size: int = 500, opponent_epsilon: float = 0.0):
+    """
+    Evaluates an agent against an opponent with balanced first/second-player turns,
+    tracking outcomes and 1-ply tactical mistakes (missed wins and missed blocks).
+    """
+    env = SelfPLayWrapper(env_class, opponent, opponent_epsilon)
 
+    stats = {
+        "wins": 0, "draws": 0, "losses": 0,
+        "first_wins": 0, "first_games": 0,
+        "second_wins": 0, "second_games": 0,
+        "win_opps": 0, "missed_wins": 0,
+        "block_opps": 0, "missed_blocks": 0,
+        "total_moves": 0, "total_plies": 0,
+    }
+
+    for game_idx in range(size):
+        agent_first = (game_idx % 2 == 0)
+        obs = env.reset() if agent_first else env.opponent_starts()
+
+        if agent_first:
+            stats["first_games"] += 1
+        else:
+            stats["second_games"] += 1
+
+        done = False
+        plies = 0 if agent_first else 1
+
+        while not done:
+            obs_np = obs.numpy()
+            mask_np = env.available_actions_mask
+
+            winning_cols, blocking_cols = find_tactical_moves(obs_np, mask_np)
+
+            action = int(
+                agent.select_action_epsilon_greedy(
+                    0.0,
+                    np.expand_dims(obs_np, axis=0),
+                    [env.available_actions],
+                    [mask_np],
+                    unavailable=False,
+                )[0]
+            )
+            stats["total_moves"] += 1
+
+            if winning_cols:
+                stats["win_opps"] += 1
+                if action not in winning_cols:
+                    stats["missed_wins"] += 1
+            elif blocking_cols:
+                stats["block_opps"] += 1
+                if action not in blocking_cols:
+                    stats["missed_blocks"] += 1
+
+            obs, reward, done = env.step(action, unavailable_in=False)
+            plies += 1 if done else 2
+
+        stats["total_plies"] += plies
+        r = float(reward)
+        if r == env.win_reward:
+            stats["wins"] += 1
+            if agent_first:
+                stats["first_wins"] += 1
+            else:
+                stats["second_wins"] += 1
+        elif r == env.loss_reward:
+            stats["losses"] += 1
+        else:
+            stats["draws"] += 1
+
+    return stats
 
 if __name__ == "__main__":
     from envs.keras_gym_env import ConnectFourEnv
