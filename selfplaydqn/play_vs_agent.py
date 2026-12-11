@@ -1,7 +1,7 @@
 
 """ This file lets you play against an agent, default is our best TikTakToe agent """
 from envs.envwrapper2 import SelfPLayWrapper
-from agentmodule.agent import DQNAgent
+from agentmodule.agent import DQNAgent, TacticalDQNAgent
 import random as rnd
 import tensorflow as tf
 
@@ -9,7 +9,7 @@ import tensorflow as tf
 # ****************
 from envs.tiktaktoe_env import TikTakToeEnv
 from envs.keras_gym_env import ConnectFourEnv
-GameEnv = TikTakToeEnv
+GameEnv = ConnectFourEnv
 
 # code
 #*******
@@ -52,8 +52,9 @@ best_agent =  DQNAgent(env,
         hidden_units = HIDDEN_UNITS,
         output_activation=output_activation)
 
+best_agent.model.optimizer = tf.keras.optimizers.legacy.Adam()
 best_agent.load_models(index)
-env.set_opponent(best_agent)
+env.set_opponent(TacticalDQNAgent(best_agent))
 
 # playing loop
 while(True):

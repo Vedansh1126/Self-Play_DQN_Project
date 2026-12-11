@@ -1,63 +1,61 @@
-# Self-Play_DQN_Project
-IANNWTF Project WS22/23 <br/>
- [Eosandra Grund](https://github.com/egrund/) and [Hanna Kirsch](https://github.com/hkirsch94)<br/><br/>
-The project was created using Python 3.10.8. The package requirements can be found in [requirements.txt](requirements.txt). It is our final project for the course 'Implementing Artificial Neural Networks in Tensorflow' given in the winter semester 22/23 at Osnabrück University. 
+# Connect Four: Self-Play CNN-DQN with Tactical Decision Layer
 
-We trained DQN agents to play Tic-Tac-Toe and Connect Four using self-play. And then used them as a base for an adapting agent that creates a more balanced game and hopefully a better playing experience. The adapting agents where created by changing the action decions formula in the method action_choice of Agent. 
+**Authors:** Vedansh Panwar (`23SCSE1180112`) & Aditya Upadhyay (`23SCSE1180493`)  
+**Department:** B.Tech CSE, Galgotias University  
+**Base Repository:** Built upon [egrund/Self-Play_DQN_Project](https://github.com/egrund/Self-Play_DQN_Project) (Eosandra Grund & Hanna Kirsch, WS22/23)
 
-## Results: 
-As you can see in the following plots, our agents learned well. 
+---
 
-Training progress of our best Tic-Tac-Toe agent in loss<br/>
-<img src="Plots/best_agents_plots/Loss_best_tiktaktoe.png" alt="Training progress of our best Tic-Tac-Toe agent in loss." style="width:70%"><br/>
+## Project Overview
 
-Training progress of our best Tic-Tac-Toe agent in ratio of rewards. The red line shows which agent we chose as the best one. <br/>
-<img src="Plots/best_agents_plots/Reward_best_tiktaktoe.png" alt="Training progress of our best Tic-Tac-Toe agent in ratio of rewards." style="width:70%"><br/>
+This project improves a pre-trained **Self-Play Convolutional Deep Q-Network (CNN-DQN)** Connect Four agent by introducing a deterministic **1-Ply Tactical Decision Layer** (`TacticalDQNAgent`).
 
-The plots for Connect Four can be found in [here](Plots/best_agents_plots/). 
+While a CNN-DQN learns strong positional strategy through self-play, statistical value approximation still causes occasional **1-step tactical blindness**—missing immediate wins or failing to block an opponent's winning move. To solve this without retraining the neural network, `TacticalDQNAgent` wraps the trained `DQNAgent` and evaluates every turn in three prioritized steps:
 
-The adapting agents worked well, but not perfect yet. The following is a plot of one method for Tic-Tac-Toe. On the x-axis are different strong opponents from strong to weak and on the y-axis is the percentage for every reward. 
-<img src="Plots/tiktaktoe_testing/AdaptingAgent_testing.png" alt="Testing AdaptingAgent against different opponents" style="width:70%">
+1. **Immediate Win (1-Ply Offensive Check):** If any legal column completes 4-in-a-row for the agent, select it immediately.
+2. **Immediate Block (1-Ply Defensive Check):** Otherwise, if the opponent can win on their next turn, block that column immediately.
+3. **CNN-DQN Policy Fallback:** If neither condition applies, use the trained CNN-DQN's Q-values with **boolean column masking** (`available_actions_bool`) to select the highest-scoring legal move.
 
-## Files: 
-* [Plots](Plots): Folder with different Plots from runs and tests
-  * [best_agents_plots](Plots/best_agents_plots): contains plots from loss and ratio of rewards from the testing during training
-  * [class_diagrams](Plots/class_diagrams): contains UML class diagrams for our code
-  * [connectfour_testing](Plots/connectfour_testing): contains plots form testing DQNAgent and Adapting agents against different strong opponents for Connect Four
-  * [tiktaktoe_testing](Plots/tiktaktoe_testing):contains plots form testing DQNAgent and Adapting agents against different strong opponents for Tic-Tac-Toe
-* [Video](Video): contains the script, the slides and the presentation video
-* [logs](logs): Log-Files created during the runs
-  * [3agents_linear/20230328-212250](logs/3agents_linear/20230328-212250): training 3 agents to play tic-tac-toe using epsilon = 0.995
-  * [AgentTanH/20230327-192241](logs/AgentTanH/20230327-192241): training Tic-Tac-Toe with linear activation function using epsilon = 0.998
-  * [ConnectFour_linear/20230330-174353/](logs/ConnectFour_linear/20230330-174353): training Connect Four with a linear activation function and epsilon = 0.995
-  * [agent_ConnectFour_tanh/20230328-094318](logs/agent_ConnectFour_tanh/20230328-094318): training Connect Four with tanh activation function (best performance for Connect Four) and epsilon = 0.995
-  * [agent_linear_decay099/20230327-185908](logs/agent_linear_decay099/20230327-185908): training Tic-Tac-Toe with a linear activation function and epsilon = 0.99 (best performance for Tic-Tac-Toe)
-  * [best_agent_tiktaktoe_0998/20230327-191103](logs/best_agent_tiktaktoe_0998/20230327-191103): training Tic-Tac-Toe with tanh activation function and epsilon = 0.998
-* [model](model): Saved best models of different runs, for a description have a look at the logs description above
-* [Report](Report): contains the finished report which was part of the project
-* [selfplaydqn](selfplaydqn): Entails all Python files
-  * [agentmodule](selfplaydqn/agentmodule)
-    * [agent.py](selfplaydqn/agentmodule/__init__.py): contains all Agent subclasses and the Agent class
-    * [buffer.py](selfplaydqn/agentmodule/__init__.py): contains the buffer class and all its functionalities
-    * [model.py](selfplaydqn/agentmodule/__init__.py): contains the convolutional neural network used as Q-network
-    * [testing.py](selfplaydqn/agentmodule/__init__.py): contains functions for testing the agents performance
-    * [training.py](selfplaydqn/agentmodule/__init__.py): contains the training algorithm
-  * [envs](selfplaydqn/envs)
-    * [envwrapper2.py](selfplaydqn/envs/envwrapper2.py): The wrapper that makes self-play environments out of the envs
-    * [keras_gym_env.py](selfplaydqn/envs/keras_gym_env.py): Contains Connect Four
-    * [keras_gym_env_2wins.py ](selfplaydqn/envs/keras_gym_env_2wins.py ): Connect Four, but 2 horizontal wins, and only wins
-    * [keras_gym_env_novertical.py](selfplaydqn/envs/keras_gym_env_novertical.py): Connect Four, but you cannot win vertically
-    * [sampler.py](selfplaydqn/envs/sampler.py): The sampling algorithm as a class that remembers the opponent and all the envs to reuse them
-    * [tiktaktoe_env.py](selfplaydqn/envs/tiktaktoe_env.py): Contains Tic-Tac-Toe
-  * [main_testing.py](selfplaydqn/main_testing.py): test one ore default several agents performance against a random agent
-  * [main_testing_adapting.py](selfplaydqn/main_testing_adapting.py): test one adapting agent (or DQNAgent) against different strong opponents
-  * [main_train_best.py](selfplaydqn/main_train_best.py): trains a DQN
-  * [play_vs_agent.py](selfplaydqn/play_vs_agent.py): lets you play against a trained agent
-  * [play_vs_agent_adapting.py](selfplaydqn/play_vs_agent_adapting.py): lets you play against a trained agent using an adapting action decision formula
-  * [play_vs_person.py](selfplaydqn/play_vs_person.py): lets you play against yourself or another person to test the environments
-  * [plot_tensorboard_data.py](selfplaydqn/plot_tensorboard_data.py): plots csv data from tensorboard, either loss or reward ratio
-* [text_info_runs](text_info_runs): data created by testing different agents, as well as information about hyperparameters used to train the different agents
-  * [ConnectFour.txt](text_info_runs/ConnectFour.txt): contains information about hyperparameters for all Connect Four training runs
-  * [best_agent_ConncetFour_comparison.txt](text_info_runs/best_agent_ConncetFour_comparison.txt): contains results of the comparison of all best Connect Four agents
-  * [best_agent_comparison.txt](text_info_runs/best_agent_comparison.txt): contains results of the comparison of all best Tic-Tac-Toe agents
-  * [best_model_tiktaktoe2703.txt](text_info_runs/best_model_tiktaktoe2703.txt): contains information about hyperparameters for all Tic-Tac-Toe training runs
+Both **Original DQN** and **Tactical DQN** share the exact same pre-trained CNN weights (`agent_ConnectFour_tanh`, checkpoint `400`) for a controlled A/B comparison.
+
+---
+
+## Key Results (Controlled Evaluation: 1,000 Games per Opponent)
+
+All matchups were evaluated with a fixed seed (`42`) and strictly balanced turn order (**500 First-Player + 500 Second-Player** games per opponent):
+
+| Opponent (`N=1,000`) | Agent | Win / Draw / Loss | Non-Loss Rate | Mean Reward (±95% CI) | Missed Win-1 / Block-1 | *p*-value (Loss Diff) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| **RandomAgent** | Original DQN | 99.1% / 0.0% / 0.9% | 99.1% | 0.982 ± 0.012 | 32.0% / 0.3% | — |
+| **RandomAgent** | **Tactical DQN** | **99.8% / 0.0% / 0.2%** | **99.8%** | **0.996 ± 0.006** | **0.0% / 0.0%** | **0.0343** |
+| **TacticalRandom (1-ply)** | Original DQN | 86.4% / 2.8% / 10.8% | 89.2% | 0.756 ± 0.039 | 12.2% / 1.1% | — |
+| **TacticalRandom (1-ply)** | **Tactical DQN** | **90.0% / 2.8% / 7.2%** | **92.8%** | **0.828 ± 0.033** | **0.0% / 0.0%** | **0.0049** |
+| **DQN (ε = 0.25)** | Original DQN | 71.1% / 7.6% / 21.3% | 78.7% | 0.498 ± 0.051 | 13.0% / 1.2% | — |
+| **DQN (ε = 0.25)** | **Tactical DQN** | **69.6% / 14.5% / 15.9%** | **84.1%** | **0.537 ± 0.047** | **0.0% / 0.0%** | **0.0019** |
+| **DQN (ε = 0.00)** | Original DQN | 50.0% / 0.0% / 50.0% | 50.0% | 0.000 ± 0.062 | 50.0% / 0.0% | — |
+| **DQN (ε = 0.00)** | **Tactical DQN** | **50.0% / 50.0% / 0.0%** | **100.0%** | **0.500 ± 0.031** | **0.0% / 0.0%** | **5.30 × 10⁻¹⁴⁷** |
+
+* **Zero Tactical Blunders:** Missed wins-in-1 and blocks-in-1 dropped to **0.00%** across all 4,000 evaluation games.
+* **Undefeated Head-to-Head:** Achieved **50.0% Win / 50.0% Draw / 0.0% Loss** against the unmodified CNN-DQN.
+* **Negligible Runtime Overhead:** Adds only **0.14–0.19 ms/move** (~0.45 ms → ~0.61 ms per move) while intervening on 13.5%–22.2% of moves.
+
+[selfplaydqn/research_comparison.png]
+
+---
+
+## Software Requirements & Libraries Used
+
+* **Python:** 3.10+ (tested with Python 3.10 in Conda)
+* **Core Libraries:**
+  * `tensorflow` & `tf_keras` (Deep Q-Network & CNN inference; requires `TF_USE_LEGACY_KERAS=1` on TensorFlow 2.16+ / Keras 3)
+  * `numpy` (board tensor manipulation and 1-ply win/block simulation)
+  * `gym` (reinforcement learning environment wrapper)
+  * `pandas` (experiment aggregation and CSV export)
+  * `matplotlib` & `seaborn` (publication-ready comparison plots)
+
+### Environment Setup
+```bash
+conda create -n connect4 python=3.10 -y
+conda activate connect4
+pip install -r requirements.txt
+pip install tf_keras pandas matplotlib seaborn
