@@ -2,6 +2,7 @@
 
 **Authors:** Vedansh Panwar (`23SCSE1180112`) & Aditya Upadhyay (`23SCSE1180493`)  
 **Department:** B.Tech CSE, Galgotias University  
+**Project Repository:** [https://github.com/Vedansh1126/Self-Play_DQN_Project](https://github.com/Vedansh1126/Self-Play_DQN_Project)  
 **Base Repository:** Built upon [egrund/Self-Play_DQN_Project](https://github.com/egrund/Self-Play_DQN_Project) (Eosandra Grund & Hanna Kirsch, WS22/23)
 
 ---
